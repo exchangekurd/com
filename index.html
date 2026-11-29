@@ -1912,10 +1912,21 @@ function acOn() { return !!(apiUrl() && ACC && ACC.tok) }
 function acUser() { return acOn() && ACC.role == "user" }
 function asSave() { try { localStorage.setItem("fx_as", JSON.stringify({ u: ACC && ACC.u, ver: AS.ver, h: AS.h })) } catch (e) { } }
 function accSave() { try { if (ACC) localStorage.setItem("fx_acc", JSON.stringify(ACC)); else localStorage.removeItem("fx_acc") } catch (e) { } }
+var APIM = ""; try { APIM = localStorage.getItem("fx_apim") || "" } catch (e) { }
+function apiJ(t, st) { try { return JSON.parse(t) } catch (e) { var er = new Error("SRV " + st + ": " + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160)); er.srv = 1; throw er } }
+async function apiGet(q) { var u = apiUrl(); var r = await fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "q=" + encodeURIComponent(JSON.stringify(q)) + "&_=" + Date.now(), { redirect: "follow", cache: "no-store" }); return apiJ(await r.text(), r.status) }
 async function api(act, o) {
   o = o || {}; o.act = act; if (ACC && ACC.tok && !("tok" in o)) { o.tok = ACC.tok; o.u = ACC.u }
-  var r = await fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow" });
-  var t = await r.text(); try { return JSON.parse(t) } catch (e) { var er = new Error("SRV " + r.status + ": " + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160)); er.srv = 1; throw er }
+  if (APIM != "nc") {
+    try { var r = await fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow" }); return apiJ(await r.text(), r.status) }
+    catch (e) { if (e && e.srv) throw e; APIM = "nc"; try { localStorage.setItem("fx_apim", "nc") } catch (x) { } }
+  }
+  /* fallback: send with no-cors, then read the result with GET */
+  var nonce = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 40); o.nonce = nonce;
+  await fetch(apiUrl(), { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) });
+  var W = [300, 500, 800, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000];
+  for (var i = 0; i < W.length; i++) { await new Promise(function (r) { setTimeout(r, W[i]) }); var j = await apiGet({ act: "res", nonce: nonce }); if (!j.pending) return j }
+  var er = new Error("timeout"); throw er
 }
 var ACERR = { cred: "ناو یان ڕەمز هەڵەیە", locked: "زۆر جار هەڵە نووسرا — ١٠ خولەک چاوەڕێ بکە", suspended: "⛔ ئەم ئەکاونتە لەلایەن دەستەی بەڕێوەبردنەوە وەستێنراوە", auth: "ماوەی چوونەژوورەوە تەواو بووە یان ڕەمزەکە گۆڕدراوە — دووبارە بچۆ ژوورەوە", oldpass: "ڕەمزی ئێستا هەڵەیە", short: "ڕەمز دەبێت لانیکەم ٦ پیت یان ژمارە بێت", exists: "ئەم ناوی بەکارهێنەرە پێشتر هەیە", uname: "ناوی بەکارهێنەر دەبێت ٣ تا ٣٠ پیت بێت، بێ بۆشایی", hasdata: "ئەم ئەکاونتە زانیاری تێدایە — ناسڕدرێتەوە، تەنها دەتوانیت بیوەستێنیت", confirm: "ناوەکە بە دروستی نەنووسرا", nouser: "ئەکاونتەکە نەدۆزرایەوە", role: "ڕێگەپێدراو نییە", server: "هەڵەی سێرڤەر", bad: "داواکارییەکە هەڵەیە" };
 function acMsg(j) { return (j && (ACERR[j.err] || j.msg)) || "هەڵەیەک ڕوویدا" }

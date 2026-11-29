@@ -1915,7 +1915,7 @@ function accSave() { try { if (ACC) localStorage.setItem("fx_acc", JSON.stringif
 async function api(act, o) {
   o = o || {}; o.act = act; if (ACC && ACC.tok && !("tok" in o)) { o.tok = ACC.tok; o.u = ACC.u }
   var r = await fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow" });
-  return await r.json()
+  var t = await r.text(); try { return JSON.parse(t) } catch (e) { var er = new Error("SRV " + r.status + ": " + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160)); er.srv = 1; throw er }
 }
 var ACERR = { cred: "ناو یان ڕەمز هەڵەیە", locked: "زۆر جار هەڵە نووسرا — ١٠ خولەک چاوەڕێ بکە", suspended: "⛔ ئەم ئەکاونتە لەلایەن دەستەی بەڕێوەبردنەوە وەستێنراوە", auth: "ماوەی چوونەژوورەوە تەواو بووە یان ڕەمزەکە گۆڕدراوە — دووبارە بچۆ ژوورەوە", oldpass: "ڕەمزی ئێستا هەڵەیە", short: "ڕەمز دەبێت لانیکەم ٦ پیت یان ژمارە بێت", exists: "ئەم ناوی بەکارهێنەرە پێشتر هەیە", uname: "ناوی بەکارهێنەر دەبێت ٣ تا ٣٠ پیت بێت، بێ بۆشایی", hasdata: "ئەم ئەکاونتە زانیاری تێدایە — ناسڕدرێتەوە، تەنها دەتوانیت بیوەستێنیت", confirm: "ناوەکە بە دروستی نەنووسرا", nouser: "ئەکاونتەکە نەدۆزرایەوە", role: "ڕێگەپێدراو نییە", server: "هەڵەی سێرڤەر", bad: "داواکارییەکە هەڵەیە" };
 function acMsg(j) { return (j && (ACERR[j.err] || j.msg)) || "هەڵەیەک ڕوویدا" }
@@ -1960,7 +1960,7 @@ function acLogin(msg) {
       if (!prev || prev.u != j.u) { AS.ver = null; AS.h = ""; asSave() }
       o.remove(); document.documentElement.classList.remove("aclock");
       if (j.role == "admin") { admOpen(j.mc) } else { await acAdopt(j.u); acCard(); syUI(); acSync(true) }
-    } catch (e) { m.className = "acerr"; m.textContent = "⚠ پەیوەندی بە سێرڤەرەوە نەکرا — ئینتەرنێت بپشکنە" }
+    } catch (e) { m.className = "acerr"; m.textContent = e && e.srv ? "⚠ سێرڤەر وەڵامێکی هەڵەی دایەوە: " + e.message : "⚠ پەیوەندی بە سێرڤەرەوە نەکرا (" + (e && e.message || e) + ") — ئینتەرنێت بپشکنە" }
     finally { b.disabled = false }
   };
   $("aclb").onclick = go; o.addEventListener("keydown", function (e) { if (e.key == "Enter") { e.preventDefault(); go() } })

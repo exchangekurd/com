@@ -2248,16 +2248,18 @@ function asSave() { if (window.SUPM) return; try { localStorage.setItem("fx_as",
 function accSave() { if (window.SUPM) return; try { if (ACC) localStorage.setItem("fx_acc", JSON.stringify(ACC)); else localStorage.removeItem("fx_acc") } catch (e) { } }
 var APIM = ""; try { var am0 = localStorage.getItem("fx_apim") || ""; if (/^nc:\d+$/.test(am0) && Date.now() - +am0.slice(3) < 20 * 60000) APIM = "nc"; else localStorage.removeItem("fx_apim") } catch (e) { }
 function apiJ(t, st) { try { return JSON.parse(t) } catch (e) { var er = new Error("SRV " + st + ": " + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160)); er.srv = 1; throw er } }
-async function apiGet(q) { var u = apiUrl(); var r = await fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "q=" + encodeURIComponent(JSON.stringify(q)) + "&_=" + Date.now(), { redirect: "follow", cache: "no-store" }); return apiJ(await r.text(), r.status) }
+/* fetch that gives up after ms — a hanging mobile connection must never block syncing forever */
+async function tfetch(u, opt, ms) { var ac = typeof AbortController == "function" ? new AbortController() : null, tm; if (ac) { opt = Object.assign({}, opt, { signal: ac.signal }); tm = setTimeout(function () { ac.abort() }, ms || 30000) } try { var r = await fetch(u, opt); if (opt.mode == "no-cors") return r; var t = await r.text(); return { status: r.status, text: t } } catch (e) { if (e && e.name == "AbortError") { var x = new Error("timeout"); x.tmo = 1; throw x } throw e } finally { clearTimeout(tm) } }
+async function apiGet(q) { var u = apiUrl(); var r = await tfetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "q=" + encodeURIComponent(JSON.stringify(q)) + "&_=" + Date.now(), { redirect: "follow", cache: "no-store" }, 25000); return apiJ(r.text, r.status) }
 async function api(act, o) {
   o = o || {}; o.act = act; if (ACC && ACC.tok && !("tok" in o)) { o.tok = ACC.tok; o.u = ACC.u }
   if (APIM != "nc") {
-    try { var r = await fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow" }); return apiJ(await r.text(), r.status) }
-    catch (e) { if (e && e.srv) throw e; if (navigator.onLine === false) throw e; APIM = "nc"; try { localStorage.setItem("fx_apim", "nc:" + Date.now()) } catch (x) { } }
+    try { var r = await tfetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow" }, 40000); return apiJ(r.text, r.status) }
+    catch (e) { if (e && (e.srv || e.tmo)) throw e; if (navigator.onLine === false) throw e; APIM = "nc"; try { localStorage.setItem("fx_apim", "nc:" + Date.now()) } catch (x) { } }
   }
   /* fallback: send with no-cors, then read the result with GET */
   var nonce = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 40); o.nonce = nonce;
-  await fetch(apiUrl(), { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) });
+  await tfetch(apiUrl(), { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) }, 40000);
   var W = [300, 500, 800, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000];
   for (var i = 0; i < W.length; i++) { await new Promise(function (r) { setTimeout(r, W[i]) }); var j = await apiGet({ act: "res", nonce: nonce }); if (!j.pending) return j }
   APIM = ""; try { localStorage.removeItem("fx_apim") } catch (x) { } var er = new Error("timeout"); er.tmo = 1; throw er
@@ -2348,9 +2350,10 @@ function acGuard() {   /* after start-up load: never show another account's data
 async function acSync(manual) {
   if (!acUser()) return;
   if (!navigator.onLine && !manual) { GP = true; gs("⚠ ئینتەرنێت نییە — کاتێک گەڕایەوە خۆی هاوکات دەکات"); return }
+  if (AS.busy && Date.now() - (AS.bt || 0) > 150000) AS.busy = 0;
   if (AS.busy) { AS.again = 1; return }
   if (!manual && Date.now() - AS.last < 15000) { clearTimeout(AS.tm); AS.tm = setTimeout(function () { acSync() }, 15000); return }
-  AS.busy = 1; AS.last = Date.now();
+  AS.busy = 1; AS.bt = Date.now(); AS.last = Date.now();
   try {
     gs("⏳ هاوکاتکردن...");
     var info = "";

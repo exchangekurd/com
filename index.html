@@ -1997,7 +1997,7 @@ D.reports=D.reports||[];D.reports.push({id:Date.now()+added,d1:d,d2:d,bc:bc,rows
 if(added){save();rlist()}}catch(e){}}
 setTimeout(autoDays,1500);setInterval(autoDays,60000);document.addEventListener("visibilitychange",function(){if(!document.hidden)autoDays()});
 
-function bk30(){try{if(!D||!D.tx)return;var n=D.tx.length,v=null;try{v=localStorage.getItem("fx_bkn")}catch(e){}if(v===null||v===undefined){try{localStorage.setItem("fx_bkn",String(n))}catch(e){}return}
+function bk30(){try{if(!D||!D.tx)return;var n=D.tx.length,v=null;if(typeof acUser=="function"&&acUser()){try{localStorage.setItem("fx_bkn",String(n))}catch(e){}return}try{v=localStorage.getItem("fx_bkn")}catch(e){}if(v===null||v===undefined){try{localStorage.setItem("fx_bkn",String(n))}catch(e){}return}
 v=+v;if(n<v){try{localStorage.setItem("fx_bkn",String(n))}catch(e){}return}
 if(n-v<30)return;try{localStorage.setItem("fx_bkn",String(n))}catch(e){}
 if(typeof GD!="undefined"&&GD&&GD.url&&GD.tok){gpush(true)}else{var b=$("bf");if(b)b.click()}}catch(e){}}
@@ -2246,21 +2246,21 @@ function acOn() { return !!(apiUrl() && ACC && ACC.tok) }
 function acUser() { return acOn() && (ACC.role == "user" || ACC.role == "member") }
 function asSave() { if (window.SUPM) return; try { localStorage.setItem("fx_as", JSON.stringify({ u: ACC && ACC.u, ver: AS.ver, h: AS.h })) } catch (e) { } }
 function accSave() { if (window.SUPM) return; try { if (ACC) localStorage.setItem("fx_acc", JSON.stringify(ACC)); else localStorage.removeItem("fx_acc") } catch (e) { } }
-var APIM = ""; try { APIM = localStorage.getItem("fx_apim") || "" } catch (e) { }
+var APIM = ""; try { var am0 = localStorage.getItem("fx_apim") || ""; if (/^nc:\d+$/.test(am0) && Date.now() - +am0.slice(3) < 20 * 60000) APIM = "nc"; else localStorage.removeItem("fx_apim") } catch (e) { }
 function apiJ(t, st) { try { return JSON.parse(t) } catch (e) { var er = new Error("SRV " + st + ": " + t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160)); er.srv = 1; throw er } }
 async function apiGet(q) { var u = apiUrl(); var r = await fetch(u + (u.indexOf("?") > -1 ? "&" : "?") + "q=" + encodeURIComponent(JSON.stringify(q)) + "&_=" + Date.now(), { redirect: "follow", cache: "no-store" }); return apiJ(await r.text(), r.status) }
 async function api(act, o) {
   o = o || {}; o.act = act; if (ACC && ACC.tok && !("tok" in o)) { o.tok = ACC.tok; o.u = ACC.u }
   if (APIM != "nc") {
     try { var r = await fetch(apiUrl(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), redirect: "follow" }); return apiJ(await r.text(), r.status) }
-    catch (e) { if (e && e.srv) throw e; APIM = "nc"; try { localStorage.setItem("fx_apim", "nc") } catch (x) { } }
+    catch (e) { if (e && e.srv) throw e; if (navigator.onLine === false) throw e; APIM = "nc"; try { localStorage.setItem("fx_apim", "nc:" + Date.now()) } catch (x) { } }
   }
   /* fallback: send with no-cors, then read the result with GET */
   var nonce = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 40); o.nonce = nonce;
   await fetch(apiUrl(), { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) });
   var W = [300, 500, 800, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000];
   for (var i = 0; i < W.length; i++) { await new Promise(function (r) { setTimeout(r, W[i]) }); var j = await apiGet({ act: "res", nonce: nonce }); if (!j.pending) return j }
-  var er = new Error("timeout"); throw er
+  APIM = ""; try { localStorage.removeItem("fx_apim") } catch (x) { } var er = new Error("timeout"); er.tmo = 1; throw er
 }
 var ACERR = { cred: "ناو یان ڕەمز هەڵەیە", locked: "زۆر جار هەڵە نووسرا — ١٠ خولەک چاوەڕێ بکە", suspended: "⛔ ئەم ئەکاونتە لەلایەن دەستەی بەڕێوەبردنەوە وەستێنراوە", auth: "ماوەی چوونەژوورەوە تەواو بووە یان ڕەمزەکە گۆڕدراوە — دووبارە بچۆ ژوورەوە", oldpass: "ڕەمزی ئێستا هەڵەیە", short: "ڕەمز دەبێت لانیکەم ٦ پیت یان ژمارە بێت", exists: "ئەم ناوی بەکارهێنەرە پێشتر هەیە", uname: "ناوی بەکارهێنەر دەبێت ٣ تا ٣٠ پیت بێت، بێ بۆشایی", hasdata: "ئەم ئەکاونتە زانیاری تێدایە — ناسڕدرێتەوە، تەنها دەتوانیت بیوەستێنیت", confirm: "ناوەکە بە دروستی نەنووسرا", nouser: "ئەکاونتەکە نەدۆزرایەوە", role: "ڕێگەپێدراو نییە", hours: "⏰ ئێستا کاتی کار نییە", code: "کۆدەکە هەڵەیە یان ماوەکەی (٢ خولەک) تەواو بووە", server: "هەڵەی سێرڤەر", bad: "داواکارییەکە هەڵەیە" };
 function acMsg(j) { return (j && (ACERR[j.err] || j.msg)) || "هەڵەیەک ڕوویدا" }
@@ -2376,7 +2376,7 @@ async function acSync(manual) {
       AS.ver = p.ver; AS.h = now; asSave(); break
     }
     GP = false; markBk("srv"); gs("✓ هاوکاتکرا: " + gtm() + info); acCard()
-  } catch (e) { GP = true; gs("⚠ ئینتەرنێت نییە — کاتێک گەڕایەوە خۆی هاوکات دەکات") }
+  } catch (e) { GP = true; gs(navigator.onLine === false ? "⚠ ئینتەرنێت نییە — کاتێک گەڕایەوە خۆی هاوکات دەکات" : e && e.tmo ? "⚠ سێرڤەر وەڵامی نەدایەوە — دووبارە هەوڵ دەدرێتەوە" : "⚠ هاوکاتکردن سەرکەوتوو نەبوو — دووبارە هەوڵ دەدرێتەوە"); if (navigator.onLine !== false) { clearTimeout(AS.rt); AS.rt = setTimeout(function () { acSync(true) }, 20000) } }
   finally { AS.busy = 0; if (AS.again) { AS.again = 0; setTimeout(function () { acSync(true) }, 1500) } }
 }
 

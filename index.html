@@ -2465,7 +2465,7 @@ async function admLoad(q) {
       var sus = u.st == "suspended";
       return '<div class="acu' + (sus ? " sus" : "") + '"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:6px"><div style="min-width:0"><b>' + (u.on ? "🟢" : "⚪") + " " + esc(u.n) + '</b> <span class="mu" dir="ltr">@' + esc(u.u) + '</span>' + (sus ? ' <span class="acbad">⛔ وەستاوە</span>' : "") + (u.sup ? ' <span class="acbad" style="color:#f59e0b">🔧 لە دۆخی یارمەتیدایە</span>' : "") + '</div></div>'
         + '<div class="mu acmeta">' + (u.on ? '<span class="pos">ئێستا ئۆنلاینە</span>' : "کۆتا جار ئۆنلاین: " + ago(u.ls)) + '<br>کۆتا باکئەپ: ' + (u.ly ? ago(u.ly) : "هێشتا نەکراوە") + ' · مامەڵە: <b>' + u.nt + '</b></div>'
-        + '<div class="mu acmeta">👥 ئەندام: <b>' + (u.mem || []).length + ' / ' + (u.mx == null ? 0 : u.mx) + '</b>' + ((u.mem || []).length ? ' — ' + u.mem.map(function (m) { return (m.on ? "🟢" : "⚪") + " " + esc(m.n) + (m.st == "suspended" ? " ⛔" : "") }).join("، ") : "") + '</div><div class="row" style="gap:6px;margin-top:6px"><button type="button" class="b s sm" onclick="admPass(' + i + ')">🔑 ڕەمز</button><button type="button" class="b s sm" onclick="admMax(' + i + ')">👥 سنووری ئەندام</button>' + (sus ? '<button type="button" class="b sm" onclick="admState(' + i + ',\'active\')">✅ چالاککردنەوە</button>' : '<button type="button" class="b s sm acwr" onclick="admState(' + i + ',\'suspended\')">⛔ وەستاندن</button>')
+        + '<div class="mu acmeta">👥 ئەندام: <b>' + (u.mem || []).length + ' / ' + (u.mx == null ? 0 : u.mx) + '</b>' + ((u.mem || []).length ? ' — ' + u.mem.map(function (m) { return (m.on ? "🟢" : "⚪") + " " + esc(m.n) + (m.st == "suspended" ? " ⛔" : "") }).join("، ") : "") + '</div><div class="row" style="gap:6px;margin-top:6px"><button type="button" class="b s sm" onclick="admName(' + i + ')">✏️ ناو</button><button type="button" class="b s sm" onclick="admPass(' + i + ')">🔑 ڕەمز</button><button type="button" class="b s sm" onclick="admMax(' + i + ')">👥 سنووری ئەندام</button>' + (sus ? '<button type="button" class="b sm" onclick="admState(' + i + ',\'active\')">✅ چالاککردنەوە</button>' : '<button type="button" class="b s sm acwr" onclick="admState(' + i + ',\'suspended\')">⛔ وەستاندن</button>')
         + '<button type="button" class="b s sm acdgo" ' + (u.data ? 'disabled title="' + esc(ACERR.hasdata) + '"' : "") + ' onclick="admDel(' + i + ')">🗑 سڕینەوە</button></div>' + (u.data ? '<div class="mu" style="font-size:11.5px;margin-top:4px">🔒 زانیاری تێدایە — تەنها وەستاندن دەکرێت</div>' : "") + '</div>'
     }).join("") : '<div class="mu">هێشتا هیچ بەشداربوویەک نییە.</div>'
   } catch (e) { if (!q) L.innerHTML = '<div class="acerr">⚠ پەیوەندی بە سێرڤەرەوە نەکرا — ئینتەرنێت پێویستە</div>' }
@@ -2719,6 +2719,21 @@ async function memDel(i) {
   try { var j = await api("mdel", { tu: m.u, confirm: v.cf }); if (j.ok) { toast("🗑 سڕایەوە"); memLoad() } else toast("⚠ " + acMsg(j)) } catch (e) { toast("⚠ ئینتەرنێت پێویستە") }
 }
 /* admin: change how many members an account may create */
+async function admName(i) {
+  var u = ADM.L[i]; if (!u) return;
+  var v = await mdl({ t: "✏️ گۆڕینی ناو — " + esc(u.n), h: '<label>ناوی دیار (وەک لە ئەپەکەدا دەردەکەوێت)</label><input name="nn" value="' + esc(u.n) + '"><label>ناوی بەکارهێنەر (بۆ چوونەژوورەوە)</label><input name="nu" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(u.u) + '"><div class="mu" style="font-size:12.5px;margin-top:8px;line-height:1.8">⚠ ئەگەر <b>ناوی بەکارهێنەر</b> بگۆڕیت: ڕەمز و هەموو داتاکان وەک خۆیان دەمێنن، بەڵام ئەو بەشداربووە و کارمەندەکانی لە هەموو ئامێرەکان دەردەکرێن و دەبێت بە ناوە نوێیەکە دووبارە بچنە ژوورەوە. پێشتر با گۆڕانکارییەکانیان هاوکات کردبێت.</div>', ok: "پاشەکەوتکردن", check: function (v) { if (!v.nn.trim()) return "ناوی دیار بنووسە"; var x = v.nu.trim().toLowerCase().replace(/\s+/g, ""); if (!/^[^\s'"<>\\\/]{3,30}$/.test(x)) return ACERR.uname } });
+  if (!v) return;
+  var nn = v.nn.trim(), nu = v.nu.trim().toLowerCase().replace(/\s+/g, "");
+  try {
+    if (nn != u.n) { var j = await api("aname", { tu: u.u, nn: nn }); if (!j.ok) { toast("⚠ " + acMsg(j)); return } }
+    if (nu != u.u) {
+      var ok = await mdl({ t: "دڵنیایت؟", h: '<p>ناوی چوونەژوورەوە دەگۆڕدرێت:</p><p dir="ltr" style="text-align:center;font-size:17px"><b>' + esc(u.u) + '</b> → <b>' + esc(nu) + '</b></p><p class="mu" style="font-size:13px">ئەم بەشداربووە دەبێت بە <b dir="ltr">' + esc(nu) + '</b> و هەمان ڕەمز بچێتە ژوورەوە.</p>', ok: "بەڵێ، بیگۆڕە", danger: 1 });
+      if (!ok) { admLoad(); return }
+      var k = await api("aren", { tu: u.u, nu: nu }); if (!k.ok) { toast("⚠ " + acMsg(k)); admLoad(); return }
+    }
+    toast("✓ پاشەکەوت کرا"); admLoad()
+  } catch (e) { toast("⚠ ئینتەرنێت پێویستە") }
+}
 async function admMax(i) {
   var u = ADM.L[i]; if (!u) return;
   var v = await mdl({ t: "👥 سنووری ئەندام بۆ " + esc(u.n), h: '<label>ژمارەی ئەندام کە دەتوانێت دروستی بکات</label><input name="mx" inputmode="numeric" dir="ltr" value="' + (u.mx || 0) + '">', ok: "پاشەکەوتکردن", check: function (v) { if (!/^\d{1,3}$/.test(v.mx.trim())) return "ژمارەیەک بنووسە (0 تا 500)" } });
